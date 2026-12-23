@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Synthetic journey traffic</title>
+    <style>
+      body {
+        font:
+          14px system-ui,
+          sans-serif;
+        margin: 24px;
+        color: #222;
+      }
+      table {
+        border-collapse: collapse;
+        margin-top: 12px;
+      }
+      td,
+      th {
+        border: 1px solid #ccc;
+        padding: 4px 10px;
+        text-align: left;
+      }
+      iframe {
+        width: 1px;
+        height: 1px;
+        border: 0;
+        position: absolute;
+        left: -10px;
+      }
+      #status {
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Synthetic journey traffic</h1>
+    <p>
+      Each session loads a fresh copy of mermaid and the editor's journey code and runs a mix of
+      renders, validations, external diagram types and editor saves. Options:
+      <code>?sessions=40&amp;concurrency=4&amp;scale=1</code>
+    </p>
+    <p id="status">Starting…</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Journey</th>
+          <th>Runs started</th>
+        </tr>
+      </thead>
+      <tbody id="runs"></tbody>
+    </table>
+    <p id="envelopes"></p>
+    <div id="frames"></div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const sessions = Number(params.get('sessions') ?? 40);
+      const concurrency = Number(params.get('concurrency') ?? 4);
+      const scale = params.get('scale') ?? '1';
+      const runs = new Map();
+      let sent = 0;
+      let accepted = 0;
+      let finished = 0;
+      let failed = 0;
+      let next = 0;
+      window.syntheticSummary = { done: false, runs };
+
+      const add = (map, key, n = 1) => map.set(key, (map.get(key) ?? 0) + n);
+
+      const render = () => {
+        document.getElementById('status').textContent =
+          `${finished} of ${sessions} sessions done${failed ? `, ${failed} with errors` : ''}` +
+          (finished === sessions ? '. Finished.' : '…');
+        document.getElementById('runs').innerHTML = [...runs]
+          .map(([journey, n]) => `<tr><td>${journey}</td><td>${n}</td></tr>`)
+          .join('');
+        document.getElementById('envelopes').textContent =
+          `Envelopes sent to Sentry: ${sent}, accepted: ${accepted}`;
+        Object.assign(window.syntheticSummary, { sent, accepted, finished, failed });
+      };
+
+      const start = () => {
+        if (next >= sessions) {
+          return;
+        }
+        const session = next++;
+        const frame = document.createElement('iframe');
+        frame.src = `./run.html?session=${session}&scale=${scale}`;
+        frame.dataset.session = session;
+        document.getElementById('frames').append(frame);
+      };
+
+      window.addEventListener('message', ({ data }) => {
+        if (!data?.type?.startsWith('synthetic-session')) {
+          return;
+        }
+        if (data.type === 'synthetic-session-error') {
+          failed++;
+          console.error(`session ${data.session}`, data.error);
+        } else {
+          Object.entries(data.runs).forEach(([journey, n]) => add(runs, journey, n));
+          sent += data.sent;
+          accepted += data.accepted;
+        }
+        finished++;
+        document.querySelector(`iframe[data-session="${data.session}"]`)?.remove();
+        render();
+        if (finished === sessions) {
+          window.syntheticSummary.done = true;
+        }
+        start();
+      });
+
+      for (let i = 0; i < concurrency; i++) {
+        start();
+      }
+      render();
+    </script>
+  </body>
+</html>

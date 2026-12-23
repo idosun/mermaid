@@ -82,6 +82,20 @@ rendering, validation and external diagram registration.
 
 Diagram text and names are never sent.
 
+### Synthetic traffic
+
+`synthetic/` drives the instrumented journeys (render, validate, external, editor) through a
+weighted mix of completed, rejected and failed runs, to fill Sentry with sample data. Build with a
+DSN, then:
+
+```sh
+pnpm copy:synthetic
+pnpm serve:dist
+```
+
+Open `http://localhost:8081/synthetic/?sessions=40&concurrency=4` (add `&scale=2` for more runs
+per session). The traffic carries no marker that sets it apart from real runs.
+
 The build scripts also read these from a `.env` file at the root of the repository, which git
 ignores. With `SENTRY_AUTH_TOKEN` set, builds upload their source maps to the project that
 `SENTRY_ORG` and `SENTRY_PROJECT` name, `team-se/ido-mermaid` by default. See

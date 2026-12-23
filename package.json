@@ -31,6 +31,7 @@
     "copy:mermaid": "cpy packages/mermaid/dist/mermaid.min.js packages/mermaid/dist/mermaid-local-editor/vendor/ --flat",
     "build:editor-sentry": "tsx .esbuild/editorSentry.ts",
     "copy:editor": "cpy \"packages/mermaid-local-editor/static/**/*\" packages/mermaid/dist/mermaid-local-editor",
+    "copy:synthetic": "cpy \"packages/mermaid-local-editor/synthetic/**/*\" packages/mermaid/dist/mermaid-local-editor/synthetic",
     "serve:dist": "sirv packages/mermaid/dist/mermaid-local-editor --port 8081 --dev --no-clear",
     "build": "pnpm build:esbuild && pnpm build:types",
     "build:esbuild": "pnpm run -r clean && tsx .esbuild/build.ts",
