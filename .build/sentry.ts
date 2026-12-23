@@ -10,11 +10,13 @@ import { config } from 'dotenv';
 config({ quiet: true });
 
 const DEFAULT_TRACES_SAMPLE_RATE = 1;
+/** Session Replay, in the local editor only: mermaid runs inside other people's pages. */
+const DEFAULT_REPLAYS_SAMPLE_RATE = 1;
 
-const tracesSampleRate = (variable: string): number => {
+const sampleRate = (variable: string, fallback = DEFAULT_TRACES_SAMPLE_RATE): number => {
   const value = process.env[variable];
   if (!value) {
-    return DEFAULT_TRACES_SAMPLE_RATE;
+    return fallback;
   }
   const rate = Number(value);
   if (!(rate >= 0 && rate <= 1)) {
@@ -26,13 +28,15 @@ const tracesSampleRate = (variable: string): number => {
 /** Values for the `injected.sentry*` constants of the mermaid library. */
 export const librarySentryDefine = () => ({
   'injected.sentryDsn': JSON.stringify(process.env.MERMAID_SENTRY_DSN ?? ''),
-  'injected.sentryTracesSampleRate': `${tracesSampleRate('MERMAID_SENTRY_TRACES_SAMPLE_RATE')}`,
+  'injected.sentryTracesSampleRate': `${sampleRate('MERMAID_SENTRY_TRACES_SAMPLE_RATE')}`,
 });
 
 /** Values for the constants in `packages/mermaid-local-editor/sentry.js`. */
 export const editorSentryDefine = (version: string) => ({
   'injected.sentryDsn': JSON.stringify(process.env.MERMAID_EDITOR_SENTRY_DSN ?? ''),
-  'injected.sentryTracesSampleRate': `${tracesSampleRate('MERMAID_EDITOR_SENTRY_TRACES_SAMPLE_RATE')}`,
+  'injected.sentryTracesSampleRate': `${sampleRate('MERMAID_EDITOR_SENTRY_TRACES_SAMPLE_RATE')}`,
+  'injected.sentryReplaysSessionSampleRate': `${sampleRate('MERMAID_EDITOR_SENTRY_REPLAYS_SESSION_SAMPLE_RATE', DEFAULT_REPLAYS_SAMPLE_RATE)}`,
+  'injected.sentryReplaysOnErrorSampleRate': `${sampleRate('MERMAID_EDITOR_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE', DEFAULT_REPLAYS_SAMPLE_RATE)}`,
   'injected.version': JSON.stringify(version),
 });
 

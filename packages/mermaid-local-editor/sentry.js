@@ -10,6 +10,7 @@ import {
   init,
   logger,
   metrics,
+  replayIntegration,
   startInactiveSpan,
   startNewTrace,
   withActiveSpan,
@@ -26,13 +27,34 @@ const EXCLUDED_INTEGRATIONS = [
   'Dedupe',
 ];
 
+// A `?graph=` URL holds diagram text, and the synthetic traffic pages have nobody to watch.
+const recordReplays =
+  !globalThis.mermaidEditorNoReplay && !new URLSearchParams(location.search).has('graph');
+
+/**
+ * Records sessions with every text and input masked: the source, the preview and the diagram
+ * names all hold diagram text. Only the toolbar buttons, whose labels are fixed, stay readable.
+ */
+const replay = () =>
+  replayIntegration({
+    maskAllText: true,
+    maskAllInputs: true,
+    blockAllMedia: true,
+    unmask: ['#toolbar button'],
+    networkDetailAllowUrls: [],
+  });
+
 if (injected.sentryDsn) {
   init({
     dsn: injected.sentryDsn,
     release: `mermaid-local-editor@${injected.version}`,
     tracesSampleRate: injected.sentryTracesSampleRate,
-    integrations: (defaults) =>
-      defaults.filter(({ name }) => !EXCLUDED_INTEGRATIONS.includes(name)),
+    replaysSessionSampleRate: recordReplays ? injected.sentryReplaysSessionSampleRate : 0,
+    replaysOnErrorSampleRate: recordReplays ? injected.sentryReplaysOnErrorSampleRate : 0,
+    integrations: (defaults) => [
+      ...defaults.filter(({ name }) => !EXCLUDED_INTEGRATIONS.includes(name)),
+      ...(recordReplays ? [replay()] : []),
+    ],
     dataCollection: {
       userInfo: false,
       cookies: false,

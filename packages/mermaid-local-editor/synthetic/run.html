@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <title>Synthetic journey session</title>
+    <script>
+      // Nobody watches these pages, so recording them would only add empty replays.
+      globalThis.mermaidEditorNoReplay = true;
+    </script>
     <script src="../vendor/sentry.min.js"></script>
     <script src="../vendor/mermaid.min.js"></script>
   </head>

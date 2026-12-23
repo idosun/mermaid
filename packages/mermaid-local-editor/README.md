@@ -72,15 +72,18 @@ After build, the editor is available at [`packages/mermaid/dist/mermaid-local-ed
 By default, the editor sends nothing. To report to Sentry whether edits get saved, set these when you
 build:
 
-| Variable                                   | Value                                            |
-| ------------------------------------------ | ------------------------------------------------ |
-| `MERMAID_EDITOR_SENTRY_DSN`                | DSN of the Sentry project                        |
-| `MERMAID_EDITOR_SENTRY_TRACES_SAMPLE_RATE` | Share of runs that send spans, 0 to 1. Default 1 |
+| Variable                                             | Value                                                                |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| `MERMAID_EDITOR_SENTRY_DSN`                          | DSN of the Sentry project                                            |
+| `MERMAID_EDITOR_SENTRY_TRACES_SAMPLE_RATE`           | Share of runs that send spans, 0 to 1. Default 1                     |
+| `MERMAID_EDITOR_SENTRY_REPLAYS_SESSION_SAMPLE_RATE`  | Share of sessions recorded by Session Replay, 0 to 1. Default 1      |
+| `MERMAID_EDITOR_SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE` | Share of sessions with an error that get recorded, 0 to 1. Default 1 |
 
 `MERMAID_SENTRY_DSN` and `MERMAID_SENTRY_TRACES_SAMPLE_RATE` do the same for the mermaid library itself:
 rendering, validation and external diagram registration.
 
-Diagram text and names are never sent.
+Diagram text and names are never sent. Session Replay records the editor only, with every text and
+input masked except the toolbar buttons, and not for `?graph=` URLs.
 
 ### Synthetic traffic
 
