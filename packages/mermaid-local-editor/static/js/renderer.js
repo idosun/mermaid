@@ -1,5 +1,7 @@
 /* global mermaid, DOMPurify */
 
+import { startPreview } from './journey.js';
+
 export async function renderDiagram({
   srcValue,
   preview,
@@ -8,8 +10,9 @@ export async function renderDiagram({
   applyTransform,
   rebuildNavNodes,
 }) {
+  const endPreview = startPreview();
   try {
-    const { svg } = await mermaid.render(IS_E2E ? 'm1' : 'm' + Date.now(), srcValue);
+    const { svg, diagramType } = await mermaid.render(IS_E2E ? 'm1' : 'm' + Date.now(), srcValue);
 
     preview.replaceChildren();
 
@@ -21,6 +24,7 @@ export async function renderDiagram({
 
       const doc = new DOMParser().parseFromString(cleanSvg, 'image/svg+xml');
       preview.replaceChildren(doc.documentElement);
+      endPreview(diagramType);
       return;
     }
 
@@ -55,6 +59,7 @@ export async function renderDiagram({
     doc.open();
     doc.close();
     doc.body.appendChild(doc.importNode(svgEl, true));
+    endPreview(diagramType);
 
     setTimeout(() => {
       rebuildNavNodes();
@@ -146,6 +151,7 @@ export async function renderDiagram({
       applyTransform();
     };
   } catch (e) {
+    endPreview();
     preview.replaceChildren();
 
     const pre = document.createElement('pre');

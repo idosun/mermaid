@@ -30,6 +30,8 @@ import { Diagram } from './Diagram.js';
 import { evaluate } from './diagrams/common/common.js';
 import errorRenderer from './diagrams/error/errorRenderer.js';
 import { attachFunctions } from './interactionDb.js';
+import { startJourney } from './journeys.js';
+import type { JourneyRun } from './journeys.js';
 import { log, setLogLevel } from './logger.js';
 import { profiler } from './profiler.js';
 import { preprocessDiagram } from './preprocess.js';
@@ -100,13 +102,17 @@ async function parse(
 async function parse(text: string, parseOptions?: ParseOptions): Promise<ParseResult>;
 async function parse(text: string, parseOptions?: ParseOptions): Promise<ParseResult | false> {
   addDiagrams();
+  const run = startJourney('validate');
   try {
+    run?.enter('preprocess');
     const { code, config } = processAndSetConfigs(text);
     // Pass the whole DiagramCode object so diagrams that report source
     // positions see the same text (and frontmatter offset) that render() uses.
-    const diagram = await Diagram.fromText(code);
+    const diagram = await Diagram.fromText(code, {}, run);
+    run?.complete();
     return { diagramType: diagram.type, config };
   } catch (error) {
+    run?.fail(error);
     if (parseOptions?.suppressErrors) {
       return false;
     }
@@ -477,7 +483,8 @@ export const removeExistingElements = (
 const renderDiagram = async function (
   id: string,
   text: string,
-  svgContainingElement?: Element
+  svgContainingElement?: Element,
+  run?: JourneyRun
 ): Promise<RenderResult> {
   addDiagrams();
 
@@ -485,7 +492,9 @@ const renderDiagram = async function (
     profiler.start('render');
   }
 
+  run?.enter('preprocess');
   const processed = processAndSetConfigs(text);
+  run?.enter('setup');
   // Keep the DiagramCode object, not just the cleaned string: diagrams that
   // report source positions need `withComments` and `frontmatterLineOffset`,
   // and dropping them here silently disabled that on the render path while
@@ -502,6 +511,7 @@ const renderDiagram = async function (
   if (text.length > (config?.maxTextSize ?? MAX_TEXTLENGTH)) {
     text = MAX_TEXTLENGTH_EXCEEDED_MSG;
     code = { raw: text, cleaned: text };
+    run?.fail(undefined, 'text_too_large');
   }
 
   const idSelector = `#${id}` as const;
@@ -575,9 +585,10 @@ const renderDiagram = async function (
 
   try {
     diag = injected.profiling
-      ? await profiler.span('parse', () => Diagram.fromText(code, { title: processed.title }))
-      : await Diagram.fromText(code, { title: processed.title });
+      ? await profiler.span('parse', () => Diagram.fromText(code, { title: processed.title }, run))
+      : await Diagram.fromText(code, { title: processed.title }, run);
   } catch (error) {
+    run?.fail(error);
     if (config.suppressErrorRendering) {
       removeTempElements();
       throw error;
@@ -608,6 +619,7 @@ const renderDiagram = async function (
 
   // -------------------------------------------------------------------------------
   // Draw the diagram with the renderer
+  run?.enter('draw');
   try {
     if (injected.profiling) {
       await profiler.span('draw', () => diag.renderer.draw(text, id, injected.version, diag));
@@ -615,6 +627,7 @@ const renderDiagram = async function (
       await diag.renderer.draw(text, id, injected.version, diag);
     }
   } catch (e) {
+    run?.fail(e);
     if (config.suppressErrorRendering) {
       removeTempElements();
     } else {
@@ -622,6 +635,7 @@ const renderDiagram = async function (
     }
     throw e;
   }
+  run?.enter('setup');
 
   // This is the d3 node for the svg element
   const svgNode = root.select<SVGSVGElement>(`${enclosingDivID_selector} svg`);
@@ -660,9 +674,11 @@ const renderDiagram = async function (
     return code;
   };
 
+  run?.enter('sanitize');
   const svgCode: string = injected.profiling
     ? await profiler.span('serialize', serializeSvg)
     : serializeSvg();
+  run?.enter('setup');
 
   if (parseEncounteredException) {
     throw parseEncounteredException;
@@ -681,22 +697,29 @@ const renderDiagram = async function (
   };
 };
 
+/** `render`, with the run that `mermaid.render` reports its steps to. */
+const renderWithRun = async function (
+  id: string,
+  text: string,
+  svgContainingElement?: Element,
+  run?: JourneyRun
+): Promise<RenderResult> {
+  try {
+    return await renderDiagram(id, text, svgContainingElement, run);
+  } finally {
+    configApi.setDiagramConfigScope(undefined);
+  }
+};
+
+export type RenderWithRun = typeof renderWithRun;
+
 /**
  * Renders the diagram, holding the diagram config scope for exactly as long as the render.
  * Leaving it set would make `getConfig()` report the last diagram's appearance as the
  * global answer for every caller between renders.
  */
-const render = async function (
-  id: string,
-  text: string,
-  svgContainingElement?: Element
-): Promise<RenderResult> {
-  try {
-    return await renderDiagram(id, text, svgContainingElement);
-  } finally {
-    configApi.setDiagramConfigScope(undefined);
-  }
-};
+const render: (id: string, text: string, svgContainingElement?: Element) => Promise<RenderResult> =
+  renderWithRun;
 
 /**
  * @param  userOptions - Initial Mermaid options

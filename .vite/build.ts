@@ -10,6 +10,7 @@ import type { TemplateType } from 'rollup-plugin-visualizer/dist/plugin/template
 import istanbul from 'vite-plugin-istanbul';
 import { packageOptions } from '../.build/common.js';
 import { generateLangium } from '../.build/generateLangium.js';
+import { librarySentryDefine } from '../.build/sentry.js';
 
 const visualize = process.argv.includes('--visualize');
 const watch = process.argv.includes('--watch');
@@ -81,6 +82,7 @@ export const getBuildConfig = ({ minify, core, watch, entryName }: BuildOptions)
       'injected.includeLargeFeatures': 'true',
       'injected.profiling': 'false',
       'injected.version': `'0.0.0'`,
+      ...librarySentryDefine(),
     },
     resolve: {
       extensions: [],

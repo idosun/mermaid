@@ -74,6 +74,7 @@
     "@braintree/sanitize-url": "^7.1.2",
     "@iconify/utils": "^3.0.2",
     "@mermaid-js/parser": "workspace:^",
+    "@sentry/browser": "^11.28.0",
     "@types/d3": "^7.4.3",
     "@upsetjs/venn.js": "^2.0.0",
     "chevrotain": "~13.2.0",

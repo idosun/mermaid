@@ -307,7 +307,7 @@ class Profiler {
 
 type GlobalWithProfiler = typeof globalThis & {
   __mermaidProfiler?: Profiler;
-  injected?: { includeLargeFeatures: boolean; profiling: boolean; version: string };
+  injected?: typeof injected;
 };
 
 // `injected.*` are build-time constants that esbuild's `define` replaces with
@@ -320,6 +320,8 @@ type GlobalWithProfiler = typeof globalThis & {
   includeLargeFeatures: true,
   profiling: false,
   version: '0.0.0',
+  sentryDsn: '',
+  sentryTracesSampleRate: 0,
 };
 
 // A SINGLE profiler instance shared across every mermaid bundle on the page.

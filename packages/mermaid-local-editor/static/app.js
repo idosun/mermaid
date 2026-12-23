@@ -1,4 +1,5 @@
 import { initMermaid, state, IS_E2E } from './js/config.js';
+import { discardUnsavedEdit, failRunOnError } from './js/journey.js';
 import { createStorage } from './js/storage.js';
 import { renderDiagram } from './js/renderer.js';
 import { setupUI, refreshList } from './js/ui.js';
@@ -30,6 +31,7 @@ function render() {
 }
 
 function load(name) {
+  discardUnsavedEdit();
   storage.setCurrent(name);
   const d = storage.diagrams[name];
 
@@ -72,7 +74,7 @@ setupUI({
   storage,
   state,
   render,
-  load,
+  load: (name) => failRunOnError(() => load(name)),
   applyTransform,
 });
 

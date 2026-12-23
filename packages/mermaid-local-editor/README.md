@@ -46,6 +46,7 @@ The `build:mermaid:full` command performs the following steps:
    Copies required runtime dependencies into the editor bundle:
 
    ```sh
+   pnpm build:editor-sentry
    pnpm copy:mermaid
    pnpm copy:dompurify
    ```
@@ -63,6 +64,23 @@ The `build:mermaid:full` command performs the following steps:
 ## Output
 
 After build, the editor is available at [`packages/mermaid/dist/mermaid-local-editor/`](../mermaid/dist/mermaid-local-editor):
+
+---
+
+## Sentry
+
+By default, the editor sends nothing. To report to Sentry whether edits get saved, set these when you
+build:
+
+| Variable                                   | Value                                               |
+| ------------------------------------------ | --------------------------------------------------- |
+| `MERMAID_EDITOR_SENTRY_DSN`                | DSN of the Sentry project                           |
+| `MERMAID_EDITOR_SENTRY_TRACES_SAMPLE_RATE` | Share of runs that send spans, 0 to 1. Default 0.05 |
+
+`MERMAID_SENTRY_DSN` and `MERMAID_SENTRY_TRACES_SAMPLE_RATE` do the same for the mermaid library itself:
+rendering, validation and external diagram registration.
+
+Diagram text and names are never sent.
 
 ---
 

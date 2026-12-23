@@ -1,3 +1,13 @@
+import {
+  autosave,
+  createInNewRun,
+  dropRun,
+  persist,
+  recordEdit,
+  reportMissingDiagram,
+  trackExport,
+} from './journey.js';
+
 export function refreshList({ diagramsSelect, nameInput, storage }) {
   diagramsSelect.innerHTML = '';
   Object.keys(storage.diagrams).forEach((k) => {
@@ -26,10 +36,12 @@ export function setupUI({
       return;
     }
 
-    storage.setCurrent(name);
-    storage.updateCurrent({
-      src: src.value,
-      view: { scale: state.scale, panX: state.panX, panY: state.panY },
+    persist(() => {
+      storage.setCurrent(name);
+      storage.updateCurrent({
+        src: src.value,
+        view: { scale: state.scale, panX: state.panX, panY: state.panY },
+      });
     });
     refreshList({ diagramsSelect, nameInput, storage });
   };
@@ -40,7 +52,7 @@ export function setupUI({
       return;
     }
 
-    storage.create(name);
+    createInNewRun(() => storage.create(name));
     load(name);
   };
 
@@ -49,6 +61,7 @@ export function setupUI({
       return;
     }
 
+    dropRun();
     storage.deleteCurrent();
     load(storage.current);
   };
@@ -60,14 +73,14 @@ export function setupUI({
     applyTransform(); // this will save the reset to storage.diagrams[storage.current].view
   };
 
-  document.getElementById('exportSvg').onclick = () => {
+  function exportSvg() {
     if (!state.iframeRef) {
-      return;
+      return false;
     }
 
     const svg = state.iframeRef.contentDocument?.querySelector('svg');
     if (!svg) {
-      return;
+      return false;
     }
 
     const blob = new Blob([svg.outerHTML], { type: 'image/svg+xml' });
@@ -79,19 +92,27 @@ export function setupUI({
     a.click();
 
     URL.revokeObjectURL(url);
-  };
+    return true;
+  }
+
+  document.getElementById('exportSvg').onclick = () => trackExport(exportSvg);
 
   diagramsSelect.onchange = () => load(diagramsSelect.value);
 
   let saveTimer;
   src.addEventListener('input', () => {
+    recordEdit();
     render();
 
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      if (storage.diagrams[storage.current]) {
-        storage.updateCurrent({ src: src.value });
-      }
+      autosave(() => {
+        if (storage.diagrams[storage.current]) {
+          persist(() => storage.updateCurrent({ src: src.value }));
+        } else {
+          reportMissingDiagram();
+        }
+      });
     }, 300);
   });
 

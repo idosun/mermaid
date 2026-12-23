@@ -13,8 +13,11 @@ import type { ExternalDiagramDefinition, SVG, SVGGroup } from './diagram-api/typ
 import type { ParseErrorFunction } from './Diagram.js';
 import type { UnknownDiagramError } from './errors.js';
 import type { InternalHelpers } from './internals.js';
+import { startExternalJourney, startJourney } from './journeys.js';
+import type { JourneyRun } from './journeys.js';
 import { log } from './logger.js';
 import { mermaidAPI } from './mermaidAPI.js';
+import type { RenderWithRun } from './mermaidAPI.js';
 import type { LayoutLoaderDefinition, RenderOptions } from './rendering-util/render.js';
 import { registerLayoutLoaders } from './rendering-util/render.js';
 import type { LayoutData } from './rendering-util/types.js';
@@ -181,9 +184,14 @@ const runThrowsErrors = async function (
     if (init) {
       log.debug('Detected early reinit: ', init);
     }
+    const journey: { run?: JourneyRun } = {};
     try {
-      const { svg, bindFunctions } = await render(id, txt, element);
+      const { svg, bindFunctions } = await enqueueRender(id, txt, element, (run) => {
+        journey.run = run;
+      });
+      journey.run?.enter('insert');
       element.innerHTML = svg;
+      journey.run?.complete();
       if (postRenderCallback) {
         await postRenderCallback(id);
       }
@@ -191,6 +199,7 @@ const runThrowsErrors = async function (
         bindFunctions(element);
       }
     } catch (error) {
+      journey.run?.fail(error);
       handleError(error, errors, mermaid.parseError);
     }
   }
@@ -260,7 +269,12 @@ const registerExternalDiagrams = async (
   } = {}
 ) => {
   addDiagrams();
-  registerLazyLoadedDiagrams(...diagrams);
+  for (const diagram of diagrams) {
+    const run = startExternalJourney(diagram.id);
+    run?.enter('add_detector');
+    registerLazyLoadedDiagrams(diagram);
+    run?.enter('setup');
+  }
   if (lazyLoad === false) {
     await loadRegisteredDiagrams();
   }
@@ -393,20 +407,37 @@ const parse: typeof mermaidAPI.parse = async (text, parseOptions) => {
  *   element will be removed when rendering is completed.
  * @returns Returns the SVG Definition and BindFunctions.
  */
-const render: typeof mermaidAPI.render = (id, text, container) => {
+const render: typeof mermaidAPI.render = (id, text, container) =>
+  enqueueRender(id, text, container, (run) => run?.complete());
+
+const renderWithRun: RenderWithRun = mermaidAPI.render;
+
+/**
+ * Queues a render.
+ * @param onRendered - Gets the run once the SVG is ready, to end it when the diagram is done.
+ */
+const enqueueRender = (
+  id: string,
+  text: string,
+  container: Element | undefined,
+  onRendered: (run?: JourneyRun) => void
+): Promise<RenderResult> => {
   return new Promise((resolve, reject) => {
     // This promise will resolve when the mermaidAPI.render call is done.
     // It will be queued first and will be executed when it is first in line
     const performCall = () =>
       new Promise((res, rej) => {
-        mermaidAPI.render(id, text, container).then(
+        const run = startJourney('render');
+        renderWithRun(id, text, container, run).then(
           (r) => {
+            onRendered(run);
             // This resolves for the promise for the queue handling
             res(r);
             // This fulfills the promise sent to the value back to the original caller
             resolve(r);
           },
           (e) => {
+            run?.fail(e);
             log.error('Error parsing', e);
             mermaid.parseError?.(e);
             rej(e);

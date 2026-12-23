@@ -5,6 +5,7 @@ import { readFileSync } from 'fs';
 import jsonSchemaPlugin from './jsonSchemaPlugin.js';
 import type { PackageOptions } from '../.build/common.js';
 import { buildTarget } from '../.build/common.js';
+import { librarySentryDefine } from '../.build/sentry.js';
 import { jisonPlugin } from './jisonPlugin.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -100,6 +101,7 @@ export const getBuildConfig = (options: MermaidBuildOptions): BuildOptions => {
       'injected.includeLargeFeatures': `${includeLargeFeatures}`,
       'injected.profiling': `${profiling}`,
       'injected.version': `'${version}'`,
+      ...librarySentryDefine(),
       'import.meta.vitest': 'undefined',
     },
   });

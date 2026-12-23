@@ -1,3 +1,4 @@
+import { getExternalJourney } from '../journeys.js';
 import { log } from '../logger.js';
 import { detectors } from './detectType.js';
 import { getDiagram, registerDiagram } from './diagramAPI.js';
@@ -10,14 +11,20 @@ export const loadRegisteredDiagrams = async () => {
       if (!loader) {
         return;
       }
+      const run = getExternalJourney(key);
       try {
         getDiagram(key);
+        run?.complete();
       } catch {
         try {
           // Register diagram if it is not already registered
+          run?.enter('load');
           const { diagram, id } = await loader();
+          run?.enter('activate');
           registerDiagram(id, diagram, detector);
+          run?.complete();
         } catch (err) {
+          run?.fail(err);
           // Remove failed diagram from detectors
           log.error(`Failed to load external diagram with key ${key}. Removing from detectors.`);
           delete detectors[key];

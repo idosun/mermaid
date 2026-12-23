@@ -8,6 +8,9 @@ declare var injected: {
    * `true` in dev/profiling builds where it can be toggled on at runtime.
    */
   profiling: boolean;
+  /** Sentry DSN of the build. Empty when the build does not report to Sentry. */
+  sentryDsn: string;
+  sentryTracesSampleRate: number;
 };
 
 /**

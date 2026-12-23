@@ -2,6 +2,8 @@ import * as configApi from './config.js';
 import { getDiagram, registerDiagram } from './diagram-api/diagramAPI.js';
 import { detectType, getDiagramLoader } from './diagram-api/detectType.js';
 import { UnknownDiagramError } from './errors.js';
+import { getExternalJourney } from './journeys.js';
+import type { JourneyRun } from './journeys.js';
 import defaultConfig from './defaultConfig.js';
 import { log } from './logger.js';
 import { encodeEntities } from './utils.js';
@@ -16,9 +18,15 @@ export type ParseErrorFunction = (err: string | DetailedError | unknown, hash?: 
  * @privateRemarks This is exported as part of the public mermaidAPI.
  */
 export class Diagram {
+  /**
+   * @param codeObjectOrText - The diagram text.
+   * @param metadata - The title from the frontmatter.
+   * @param run - Internal. The render or validation to report the steps to.
+   */
   public static async fromText(
     codeObjectOrText: DiagramCode | string,
-    metadata: Pick<DiagramMetadata, 'title'> = {}
+    metadata: Pick<DiagramMetadata, 'title'> = {},
+    run?: JourneyRun
   ) {
     // Accept either a raw string (legacy callers) or a DiagramCode object from
     // preprocessDiagram(). When given a string we normalise to a minimal code
@@ -28,18 +36,37 @@ export class Diagram {
         ? { raw: codeObjectOrText, cleaned: codeObjectOrText }
         : codeObjectOrText;
     const config = configApi.getConfig();
+    run?.enter('detect');
     const type = detectType(code.cleaned, config);
+    run?.setDiagramType(type);
+    run?.enter('setup');
+    const externalRun = getExternalJourney(type);
     try {
       getDiagram(type);
+      externalRun?.complete();
     } catch {
       const loader = getDiagramLoader(type);
       if (!loader) {
-        throw new UnknownDiagramError(`Diagram ${type} not found.`);
+        const error = new UnknownDiagramError(`Diagram ${type} not found.`);
+        run?.fail(error, 'module_load_failed');
+        externalRun?.fail(error, 'module_load_failed');
+        throw error;
       }
       // Diagram not available, loading it.
       // new diagram will try getDiagram again and if fails then it is a valid throw
-      const { id, diagram } = await loader();
-      registerDiagram(id, diagram);
+      run?.enter('load');
+      externalRun?.enter('load');
+      try {
+        const { id, diagram } = await loader();
+        run?.enter('activate');
+        externalRun?.enter('activate');
+        registerDiagram(id, diagram);
+        externalRun?.complete();
+      } catch (error) {
+        externalRun?.fail(error);
+        throw error;
+      }
+      run?.enter('setup');
     }
     const { db, parser, renderer, init } = getDiagram(type);
     if (parser.parser) {
@@ -80,7 +107,9 @@ export class Diagram {
     if (code.frontmatterLineOffset) {
       db.setFrontmatterLineOffset?.(code.frontmatterLineOffset);
     }
+    run?.enter('parse');
     await parser.parse(textToParse);
+    run?.enter('setup');
     return new Diagram(type, textToParse, db, parser, renderer);
   }
 
