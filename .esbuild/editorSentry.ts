@@ -2,7 +2,7 @@
 import { build } from 'esbuild';
 import { readFile } from 'node:fs/promises';
 import { buildTarget } from '../.build/common.js';
-import { editorSentryDefine } from '../.build/sentry.js';
+import { editorSentryDefine, sentrySourceMapPlugins } from '../.build/sentry.js';
 
 const { version } = JSON.parse(await readFile('./packages/mermaid/package.json', 'utf8'));
 
@@ -17,4 +17,6 @@ await build({
   // The editor has no dependencies of its own, so it uses the SDK that mermaid depends on.
   nodePaths: ['./packages/mermaid/node_modules'],
   define: editorSentryDefine(version),
+  sourcemap: true,
+  plugins: sentrySourceMapPlugins(`mermaid-local-editor@${version}`),
 });

@@ -1,8 +1,15 @@
 /**
- * Build-time Sentry settings, read from the environment. Without a DSN nothing is sent, and
- * the SDK is tree-shaken out of every bundle that includes its dependencies.
+ * Build-time Sentry settings, read from the environment and from a local `.env` file, which is
+ * gitignored: keep DSNs and auth tokens there. Without a DSN nothing is sent, and the SDK is
+ * tree-shaken out of every bundle that includes its dependencies.
  */
-const DEFAULT_TRACES_SAMPLE_RATE = 0.05;
+import { sentryEsbuildPlugin } from '@sentry/esbuild-plugin';
+import type { Plugin } from 'esbuild';
+import { config } from 'dotenv';
+
+config({ quiet: true });
+
+const DEFAULT_TRACES_SAMPLE_RATE = 1;
 
 const tracesSampleRate = (variable: string): number => {
   const value = process.env[variable];
@@ -28,3 +35,24 @@ export const editorSentryDefine = (version: string) => ({
   'injected.sentryTracesSampleRate': `${tracesSampleRate('MERMAID_EDITOR_SENTRY_TRACES_SAMPLE_RATE')}`,
   'injected.version': JSON.stringify(version),
 });
+
+/**
+ * Uploads the source maps of a build to Sentry, for builds made with `SENTRY_AUTH_TOKEN`.
+ * `SENTRY_ORG` and `SENTRY_PROJECT` name the project, `team-se/ido-mermaid` by default.
+ */
+export const sentrySourceMapPlugins = (release: string): Plugin[] => {
+  const authToken = process.env.SENTRY_AUTH_TOKEN;
+  if (!authToken) {
+    return [];
+  }
+  return [
+    sentryEsbuildPlugin({
+      org: process.env.SENTRY_ORG ?? 'team-se',
+      project: process.env.SENTRY_PROJECT ?? 'ido-mermaid',
+      authToken,
+      // The SDK sets its own release, so the plugin only names the one it uploads to.
+      release: { name: release, inject: false },
+      telemetry: false,
+    }) as Plugin,
+  ];
+};

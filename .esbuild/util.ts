@@ -5,7 +5,7 @@ import { readFileSync } from 'fs';
 import jsonSchemaPlugin from './jsonSchemaPlugin.js';
 import type { PackageOptions } from '../.build/common.js';
 import { buildTarget } from '../.build/common.js';
-import { librarySentryDefine } from '../.build/sentry.js';
+import { librarySentryDefine, sentrySourceMapPlugins } from '../.build/sentry.js';
 import { jisonPlugin } from './jisonPlugin.js';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
@@ -105,6 +105,11 @@ export const getBuildConfig = (options: MermaidBuildOptions): BuildOptions => {
       'import.meta.vitest': 'undefined',
     },
   });
+
+  // Only mermaid reports to Sentry, and the coverage build has no files to upload.
+  if (packageName === 'mermaid' && !coverageBuild && output.sourcemap !== false) {
+    output.plugins = [...output.plugins!, ...sentrySourceMapPlugins(`mermaid@${version}`)];
+  }
 
   if (core) {
     // Core build is used to generate file without bundled dependencies.

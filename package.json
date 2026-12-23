@@ -109,6 +109,7 @@
     "@lezer/highlight": "^1.2.3",
     "@playwright/test": "^1.62.1",
     "@rollup/plugin-typescript": "^12.1.4",
+    "@sentry/esbuild-plugin": "^11.28.0",
     "@shoelace-style/shoelace": "^2.20.1",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
